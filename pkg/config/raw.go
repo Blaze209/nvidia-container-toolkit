@@ -27,13 +27,17 @@ type Raw string
 
 // Write writes the specified contents to a config file.
 func (c Raw) Write(output []byte) (int, error) {
-	path := string(c)
-	if path == "" {
+	if string(c) == "" {
 		n, err := os.Stdout.Write(output)
 		if err == nil {
 			os.Stdout.WriteString("\n")
 		}
 		return n, err
+	}
+
+	path, err := filepath.Abs(string(c))
+	if err != nil {
+		return 0, fmt.Errorf("failed to get absolute path: %v", err)
 	}
 
 	if len(output) == 0 {
