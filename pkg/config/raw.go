@@ -20,6 +20,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/cyphar/filepath-securejoin"
 )
 
 // Raw represents a raw config file
@@ -36,24 +38,35 @@ func (c Raw) Write(output []byte) (int, error) {
 		return n, err
 	}
 
+	// We use securejoin to ensure that the path is not a symlink that points
+	// outside of the parent directory.
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return 0, fmt.Errorf("failed to get absolute path for %v: %v", path, err)
+	}
+	securePath, err := securejoin.SecureJoin(filepath.Dir(absPath), filepath.Base(absPath))
+	if err != nil {
+		return 0, fmt.Errorf("failed to secure path %v: %v", path, err)
+	}
+
 	if len(output) == 0 {
-		err := os.Remove(path)
+		err := os.Remove(securePath)
 		if err != nil {
 			return 0, fmt.Errorf("unable to remove empty file: %v", err)
 		}
 		return 0, nil
 	}
 
-	if dir := filepath.Dir(path); dir != "" {
+	if dir := filepath.Dir(securePath); dir != "" {
 		err := os.MkdirAll(dir, 0755)
 		if err != nil {
 			return 0, fmt.Errorf("unable to create directory %v: %v", dir, err)
 		}
 	}
 
-	f, err := os.Create(path)
+	f, err := os.Create(securePath)
 	if err != nil {
-		return 0, fmt.Errorf("unable to open %v for writing: %v", path, err)
+		return 0, fmt.Errorf("unable to open %v for writing: %v", securePath, err)
 	}
 	defer f.Close()
 

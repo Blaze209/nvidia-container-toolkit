@@ -106,7 +106,9 @@ func (l *library) load() (rerr error) {
 	}
 
 	// Update the errorStringFunc to point to nvsandboxutils.ErrorString
-	errorStringFunc = nvsanboxutilsErrorString
+	errorStringMutex.Lock()
+	errorStringFunc = nvsandboxutilsErrorString
+	errorStringMutex.Unlock()
 
 	// Update all versioned symbols
 	l.updateVersionedSymbols()
@@ -131,7 +133,9 @@ func (l *library) close() (rerr error) {
 	}
 
 	// Update the errorStringFunc to point to defaultErrorStringFunc
+	errorStringMutex.Lock()
 	errorStringFunc = defaultErrorStringFunc
+	errorStringMutex.Unlock()
 
 	return nil
 }

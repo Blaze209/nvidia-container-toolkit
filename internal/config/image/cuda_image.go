@@ -302,6 +302,13 @@ func (i CUDA) cdiDeviceRequestsFromAnnotations() []string {
 		return nil
 	}
 
+	// If the container is unprivileged and environment variable requests are not
+	// allowed for unprivileged containers, we ignore CDI annotation requests.
+	if !i.isPrivileged && !i.acceptEnvvarUnprivileged {
+		i.logger.Warningf("Ignoring devices requested by annotations in unprivileged container")
+		return nil
+	}
+
 	var annotationKeys []string
 	for key := range i.annotations {
 		for _, prefix := range i.annotationsPrefixes {
