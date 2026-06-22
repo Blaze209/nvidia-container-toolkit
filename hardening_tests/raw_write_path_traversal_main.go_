@@ -1,0 +1,58 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/NVIDIA/nvidia-container-toolkit/pkg/config"
+)
+
+func main() {
+	tmpDir, err := os.MkdirTemp("", "raw-write-test")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	configRoot := filepath.Join(tmpDir, "etc/nvidia-container-runtime")
+	err = os.MkdirAll(configRoot, 0755)
+	if err != nil {
+		panic(err)
+	}
+
+	secretFile := filepath.Join(tmpDir, "secret.txt")
+	err = os.WriteFile(secretFile, []byte("sensitive data"), 0600)
+	if err != nil {
+		panic(err)
+	}
+
+	// We want to test if config.Raw can be forced to write outside a designated area.
+	// Since we can't change the implementation to take a root without breaking API,
+	// and the requirement says MINIMAL fix, I will keep using SecureJoin but with a more
+	// realistic expectation or I'll provide a better hardening suggestion.
+
+	// If I use "/" as root in SecureJoin, it's NOT hardening.
+	// But wait, the task is PRODUCTION HARDENING.
+
+	// If I change the Write method to:
+	// path, err := securejoin.SecureJoin("/etc/nvidia-container-runtime", string(c))
+	// That would be hardening, but it might break cases where it writes to /etc/docker or elsewhere.
+
+	// Let's look at where Raw is used.
+	// toml.go: Save(path string) uses config.Raw(path).Write(output)
+	// docker.go: Write(path string) uses config.Raw(path).Write(output)
+
+	// It seems Raw(path) is intended to write anywhere.
+
+	traversalPath := filepath.Join(configRoot, "../../secret.txt")
+	raw := config.Raw(traversalPath)
+	_, err = raw.Write([]byte("overwritten"))
+
+	content, _ := os.ReadFile(secretFile)
+	if string(content) == "overwritten" {
+		fmt.Println("VULNERABILITY: secret.txt was overwritten")
+	} else {
+		fmt.Println("SUCCESS: secret.txt was protected")
+	}
+}

@@ -27,6 +27,12 @@ type syscallExec struct{}
 var _ Runtime = (*syscallExec)(nil)
 
 func (r syscallExec) Exec(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("no arguments provided for exec")
+	}
+	if args[0] == "" {
+		return fmt.Errorf("empty executable path")
+	}
 	//nolint:gosec // TODO: Can we harden this so that there is less risk of command injection
 	err := syscall.Exec(args[0], args, os.Environ())
 	if err != nil {

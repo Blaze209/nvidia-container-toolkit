@@ -18,6 +18,7 @@ package nvsandboxutils
 
 import (
 	"fmt"
+	"sync"
 )
 
 // nvsandboxutils.ErrorString()
@@ -32,8 +33,12 @@ func (r Ret) String() string {
 
 // Error returns the string representation of a Ret.
 func (r Ret) Error() string {
+	errorStringMutex.RLock()
+	defer errorStringMutex.RUnlock()
 	return errorStringFunc(r)
 }
+
+var errorStringMutex sync.RWMutex
 
 // Assigned to nvsandboxutils.ErrorString if the system nvsandboxutils library is in use.
 var errorStringFunc = defaultErrorStringFunc

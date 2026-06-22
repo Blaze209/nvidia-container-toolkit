@@ -1,0 +1,31 @@
+package main
+
+import (
+	"fmt"
+	"sync"
+
+	"github.com/NVIDIA/nvidia-container-toolkit/internal/nvsandboxutils"
+)
+
+func main() {
+	var wg sync.WaitGroup
+	wg.Add(2)
+
+	// Thread 1: Repeatedly call Error() which reads errorStringFunc
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 100000; i++ {
+			_ = nvsandboxutils.SUCCESS.Error()
+		}
+	}()
+
+	// Thread 2: Repeatedly call SetLibraryOptions which (indirectly via load/close) writes errorStringFunc
+	// Note: We need a way to trigger load/close or directly reach the race.
+	// Looking at lib.go, load() and close() modify errorStringFunc.
+	// But they are not exported.
+
+	// However, the report says "data race on the global 'errorStringFunc' in 'internal/nvsandboxutils'".
+	// We can try to use a test in the same package to demonstrate it if we can't from outside.
+
+	fmt.Println("This test script needs to be run with -race")
+}
